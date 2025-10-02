@@ -1,0 +1,49 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: finsight-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_DB_NAME: ${MSSQL_DB_NAME}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >
+          /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "
+          IF DB_ID('$MSSQL_DB_NAME') IS NULL
+            SELECT 1
+          ELSE IF EXISTS (SELECT 1 FROM sys.databases WHERE name = '$MSSQL_DB_NAME' AND state_desc = 'ONLINE')
+            SELECT 1
+          ELSE
+            THROW 50000, 'Database not ready', 1;
+          "
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  webapi:
+    build:
+      context: .
+      dockerfile: Finsight.WebApi/Dockerfile
+    container_name: finsight-webapi
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=${MSSQL_DB_NAME};User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      OrderDocuments__Path: /app/OrderDocuments
+      ASPNETCORE_ENVIRONMENT: Production
+    ports:
+      - "8080:8080"
+    volumes:
+      - orderdocs:/app/OrderDocuments
+
+volumes:
+  sqldata:
+  orderdocs:

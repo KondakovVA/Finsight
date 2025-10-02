@@ -1,0 +1,12 @@
+services:
+  sqlserver:
+    environment:
+      MSSQL_DB_NAME: ${MSSQL_DB_DEV_NAME}
+  webapi:
+    build:
+      context: .
+      dockerfile: Finsight.WebApi/Dockerfile
+      args:
+        configuration: Debug
+    environment:
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=${MSSQL_DB_DEV_NAME};User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
